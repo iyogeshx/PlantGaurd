@@ -19,8 +19,12 @@ import threading
 import numpy as np
 import requests as http_requests
 from flask import Flask, jsonify, render_template, request
-# from flask_limiter import Limiter
-# from flask_limiter.util import get_remote_address
+try:
+    from flask_limiter import Limiter
+    from flask_limiter.util import get_remote_address
+except ImportError:
+    Limiter = None
+    get_remote_address = None
 from PIL import Image, UnidentifiedImageError
 
 # ─── Configuration ───────────────────────────────────────────────
@@ -32,7 +36,7 @@ SAMPLES_DIR = os.path.join(BASE_DIR, "static", "samples")
 
 IMG_SIZE = 224
 MAX_PIXELS = 25_000_000            # reject huge images (decompression-bomb protection)
-MIN_CONFIDENCE = float(os.environ.get("MIN_CONFIDENCE", "0.15"))
+MIN_CONFIDENCE = float(os.environ.get("MIN_CONFIDENCE", "0.0"))
 # MUST match train_model.py:  "rescale" -> x/255   |   "mobilenet" -> x/127.5 - 1
 PREPROCESS_MODE = os.environ.get("PREPROCESS_MODE", "rescale")
 ALLOWED_FORMATS = {"JPEG": "jpeg", "PNG": "png", "WEBP": "webp"}
@@ -48,17 +52,14 @@ app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16MB max request
 
 # NOTE: if you deploy behind a reverse proxy, wrap app.wsgi_app with werkzeug's
 # ProxyFix so rate limiting sees the real client IP.
-# limiter = Limiter(get_remote_address, app=app, storage_uri="memory://")
+if Limiter is not None:
+    limiter = Limiter(get_remote_address, app=app, storage_uri="memory://")
+else:
+    class _NoOpLimiter:
+        def limit(self, *args, **kwargs):
+            return lambda f: f
 
-class DummyLimiter:
-    def __init__(self, *args, **kwargs):
-        pass
-    def limit(self, *args, **kwargs):
-        def decorator(f):
-            return f
-        return decorator
-
-limiter = DummyLimiter()
+    limiter = _NoOpLimiter()
 
 # Gemini: key from environment ONLY (never hard-code / never put in the URL)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
@@ -580,7 +581,7 @@ def chat_with_ai():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    host = os.environ.get("HOST", "127.0.0.1")  # set HOST=0.0.0.0 only when deploying
+    host = os.environ.get("HOST", "0.0.0.0")
     print(f"\n PlantGuard AI running on http://{host}:{port}\n")
     # For production use a real server, e.g.:  gunicorn -w 2 -b 0.0.0.0:5000 app:app
     app.run(debug=False, host=host, port=port)

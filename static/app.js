@@ -275,6 +275,7 @@ function initUploadAndCamera() {
             }
 
             const constraints = {
+
                 video: {
                     facingMode: currentFacingMode,
                     width: { ideal: 1280 },
@@ -488,7 +489,7 @@ function displayResults(data) {
 
     const precLevel = pred.precaution_level || (pred.severity === 'high' ? 'CRITICAL URGENCY' : (pred.severity === 'none' ? 'ROUTINE CARE' : 'MODERATE CAUTION'));
     precBadge.textContent = precLevel;
-    
+
     // Urgency Card Styling & Colors
     precCard.className = 'precaution-card';
     if (precLevel.includes('CRITICAL')) {
@@ -1098,7 +1099,7 @@ function initWeather() {
                     data.forecast.forEach((day, index) => {
                         const dayCard = document.createElement('div');
                         dayCard.className = 'forecast-day';
-                        
+
                         let dayLabel = 'Day ' + (index + 1);
                         if (day.date) {
                             const dateObj = new Date(day.date + 'T00:00:00');
@@ -1257,32 +1258,32 @@ function initChatbot() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: trimmed, history: chatHistory })
         })
-        .then(res => res.json())
-        .then(data => {
-            typingDiv.remove();
-            const reply = data.reply || data.error || 'No response received. Please try again.';
-            chatHistory.push({ role: 'user', text: trimmed });
-            chatHistory.push({ role: 'model', text: reply });
+            .then(res => res.json())
+            .then(data => {
+                typingDiv.remove();
+                const reply = data.reply || data.error || 'No response received. Please try again.';
+                chatHistory.push({ role: 'user', text: trimmed });
+                chatHistory.push({ role: 'model', text: reply });
 
-            const botDiv = document.createElement('div');
-            botDiv.className = 'chat-message bot';
-            botDiv.innerHTML = `<div class="chat-bubble">${formatChatMessage(reply)}</div>`;
-            sectionMsgs.appendChild(botDiv);
-            sectionMsgs.scrollTop = sectionMsgs.scrollHeight;
-        })
-        .catch(err => {
-            typingDiv.remove();
-            const errDiv = document.createElement('div');
-            errDiv.className = 'chat-message bot';
-            errDiv.innerHTML = `<div class="chat-bubble"><p>⚠️ Connection error. Please verify your network and try again.</p></div>`;
-            sectionMsgs.appendChild(errDiv);
-            sectionMsgs.scrollTop = sectionMsgs.scrollHeight;
-        })
-        .finally(() => {
-            sectionSending = false;
-            if (sectionSendBtn) sectionSendBtn.disabled = false;
-            if (sectionInput) sectionInput.focus();
-        });
+                const botDiv = document.createElement('div');
+                botDiv.className = 'chat-message bot';
+                botDiv.innerHTML = `<div class="chat-bubble">${formatChatMessage(reply)}</div>`;
+                sectionMsgs.appendChild(botDiv);
+                sectionMsgs.scrollTop = sectionMsgs.scrollHeight;
+            })
+            .catch(err => {
+                typingDiv.remove();
+                const errDiv = document.createElement('div');
+                errDiv.className = 'chat-message bot';
+                errDiv.innerHTML = `<div class="chat-bubble"><p>⚠️ Connection error. Please verify your network and try again.</p></div>`;
+                sectionMsgs.appendChild(errDiv);
+                sectionMsgs.scrollTop = sectionMsgs.scrollHeight;
+            })
+            .finally(() => {
+                sectionSending = false;
+                if (sectionSendBtn) sectionSendBtn.disabled = false;
+                if (sectionInput) sectionInput.focus();
+            });
     }
 
     if (sectionSendBtn && sectionInput) {
@@ -1378,32 +1379,32 @@ function initChatbot() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: trimmed, history: chatHistory })
         })
-        .then(res => res.json())
-        .then(data => {
-            typingDiv.remove();
-            const reply = data.reply || data.error || 'No response received. Please try again.';
-            chatHistory.push({ role: 'user', text: trimmed });
-            chatHistory.push({ role: 'model', text: reply });
+            .then(res => res.json())
+            .then(data => {
+                typingDiv.remove();
+                const reply = data.reply || data.error || 'No response received. Please try again.';
+                chatHistory.push({ role: 'user', text: trimmed });
+                chatHistory.push({ role: 'model', text: reply });
 
-            const botDiv = document.createElement('div');
-            botDiv.className = 'chat-message bot';
-            botDiv.innerHTML = `<div class="chat-bubble">${formatChatMessage(reply)}</div>`;
-            floatMsgs.appendChild(botDiv);
-            floatMsgs.scrollTop = floatMsgs.scrollHeight;
-        })
-        .catch(err => {
-            typingDiv.remove();
-            const errDiv = document.createElement('div');
-            errDiv.className = 'chat-message bot';
-            errDiv.innerHTML = `<div class="chat-bubble"><p>⚠️ Connection error. Please check your network.</p></div>`;
-            floatMsgs.appendChild(errDiv);
-            floatMsgs.scrollTop = floatMsgs.scrollHeight;
-        })
-        .finally(() => {
-            floatSending = false;
-            if (floatSendBtn) floatSendBtn.disabled = false;
-            if (floatInput) floatInput.focus();
-        });
+                const botDiv = document.createElement('div');
+                botDiv.className = 'chat-message bot';
+                botDiv.innerHTML = `<div class="chat-bubble">${formatChatMessage(reply)}</div>`;
+                floatMsgs.appendChild(botDiv);
+                floatMsgs.scrollTop = floatMsgs.scrollHeight;
+            })
+            .catch(err => {
+                typingDiv.remove();
+                const errDiv = document.createElement('div');
+                errDiv.className = 'chat-message bot';
+                errDiv.innerHTML = `<div class="chat-bubble"><p>⚠️ Connection error. Please check your network.</p></div>`;
+                floatMsgs.appendChild(errDiv);
+                floatMsgs.scrollTop = floatMsgs.scrollHeight;
+            })
+            .finally(() => {
+                floatSending = false;
+                if (floatSendBtn) floatSendBtn.disabled = false;
+                if (floatInput) floatInput.focus();
+            });
     }
 
     if (floatSendBtn && floatInput) {
