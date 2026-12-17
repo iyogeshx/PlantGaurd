@@ -1258,12 +1258,14 @@ function initChatbot() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: trimmed, history: chatHistory })
         })
-            .then(res => res.json())
-            .then(data => {
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
                 typingDiv.remove();
                 const reply = data.reply || data.error || 'No response received. Please try again.';
-                chatHistory.push({ role: 'user', text: trimmed });
-                chatHistory.push({ role: 'model', text: reply });
+                if (res.ok && data.success && data.reply) {
+                    chatHistory.push({ role: 'user', text: trimmed });
+                    chatHistory.push({ role: 'model', text: reply });
+                }
 
                 const botDiv = document.createElement('div');
                 botDiv.className = 'chat-message bot';
@@ -1379,12 +1381,14 @@ function initChatbot() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: trimmed, history: chatHistory })
         })
-            .then(res => res.json())
-            .then(data => {
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
                 typingDiv.remove();
                 const reply = data.reply || data.error || 'No response received. Please try again.';
-                chatHistory.push({ role: 'user', text: trimmed });
-                chatHistory.push({ role: 'model', text: reply });
+                if (res.ok && data.success && data.reply) {
+                    chatHistory.push({ role: 'user', text: trimmed });
+                    chatHistory.push({ role: 'model', text: reply });
+                }
 
                 const botDiv = document.createElement('div');
                 botDiv.className = 'chat-message bot';

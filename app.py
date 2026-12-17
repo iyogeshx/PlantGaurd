@@ -30,6 +30,29 @@ from PIL import Image, UnidentifiedImageError
 # ─── Configuration ───────────────────────────────────────────────
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_dotenv(path):
+    """Load key=value pairs from a local .env file without overriding existing env vars."""
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k:
+                    os.environ.setdefault(k, v)
+    except OSError:
+        pass
+
+
+_load_dotenv(os.path.join(BASE_DIR, ".env"))
+
 MODEL_PATH = os.path.join(BASE_DIR, "model", "plant_disease_model.keras")
 LABELS_PATH = os.path.join(BASE_DIR, "model", "class_labels.json")
 SAMPLES_DIR = os.path.join(BASE_DIR, "static", "samples")
@@ -62,8 +85,21 @@ else:
     limiter = _NoOpLimiter()
 
 # Gemini: key from environment ONLY (never hard-code / never put in the URL)
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
+GEMINI_MODEL_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _get_gemini_api_key():
+    return os.environ.get("GEMINI_API_KEY", "").strip()
+
+
+def _get_gemini_models():
+    configured = os.environ.get("GEMINI_MODEL", "").strip()
+    candidates = [configured, "gemini-2.5-flash", "gemini-2.0-flash"]
+    seen = []
+    for m in candidates:
+        if m and m not in seen:
+            seen.append(m)
+    return seen
 
 # ─── Load Model & Labels ─────────────────────────────────────────
 
@@ -259,6 +295,7 @@ def api_status():
         "model_loaded": model is not None,
         "classes_count": len(CLASS_LABELS),
         "samples_count": len(SAMPLE_LEAVES),
+        "gemini_configured": bool(_get_gemini_api_key()),
     })
 
 
@@ -540,8 +577,9 @@ def chat_with_ai():
     if len(user_message) > MAX_MESSAGE_CHARS:
         return jsonify({"error": f"Message too long (max {MAX_MESSAGE_CHARS} characters)."}), 400
 
-    if not GEMINI_API_KEY:
-        return jsonify({"success": True, "reply": get_offline_pathology_response(user_message)})
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        return jsonify({"success": True, "reply": get_offline_pathology_response(user_message), "mode": "offline"})
 
     contents = sanitize_history(data.get("history"))
     contents.append({"role": "user", "parts": [{"text": user_message}]})
@@ -554,22 +592,28 @@ def chat_with_ai():
 
     try:
         # Key goes in a header, NOT the URL, so it can't leak through logs or error text.
-        resp = http_requests.post(
-            GEMINI_API_URL,
-            json=payload,
-            headers={"x-goog-api-key": GEMINI_API_KEY},
-            timeout=30,
-        )
+        resp = None
+        for model_name in _get_gemini_models():
+            resp = http_requests.post(
+                GEMINI_MODEL_BASE_URL.format(model=model_name),
+                json=payload,
+                headers={"x-goog-api-key": api_key},
+                timeout=30,
+            )
+            if resp.status_code != 404:
+                break
+            app.logger.warning("Gemini model %s returned 404, trying fallback", model_name)
+
         if resp.status_code != 200:
-            app.logger.error("Gemini API returned HTTP %s", resp.status_code)
-            return jsonify({"error": "The AI service is unavailable right now. Please try again later."}), 502
+            app.logger.error("Gemini API returned HTTP %s: %s", resp.status_code, resp.text[:300])
+            return jsonify({"error": "The AI service is unavailable right now. Please verify your GEMINI_API_KEY and try again."}), 502
 
         result = resp.json()
         reply = (result.get("candidates", [{}])[0]
                  .get("content", {}).get("parts", [{}])[0].get("text", ""))
         if not reply:
             reply = "I couldn't generate a response. Please try rephrasing your question about plant diseases."
-        return jsonify({"success": True, "reply": reply})
+        return jsonify({"success": True, "reply": reply, "mode": "gemini"})
 
     except http_requests.exceptions.Timeout:
         return jsonify({"error": "The AI service timed out. Please try again."}), 504
